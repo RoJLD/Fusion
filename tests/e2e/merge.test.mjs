@@ -79,4 +79,21 @@ describe('runMerge', () => {
     })).toThrow(/conflit/i);
     expect(existsSync(out)).toBe(false);
   });
+
+  it('écrit un fichier issu d\'un .append concaténé sur disque', () => {
+    const a = makeRepo('A', { 'AGENTS.md': 'base-A' });
+    const b = makeRepo('B', { 'AGENTS.md.append': 'extra-B' });
+    const out = join(root, 'child');
+    const res = runMerge({
+      sources: [readSource('A', a), readSource('B', b)],
+      policy: { default: 'manual', perPath: {} },
+      dest: out,
+      dryRun: false,
+      parentsMeta: { A: { upstreamUrl: 'urlA', pin: 'v1' }, B: { upstreamUrl: 'urlB', pin: 'v2' } },
+    });
+    expect(res.conflicts).toEqual([]);
+    expect(readFileSync(join(out, 'AGENTS.md'), 'utf8')).toBe('base-A\nextra-B');
+    const manifest = JSON.parse(readFileSync(join(out, 'fusion.json'), 'utf8'));
+    expect(manifest.provenance['AGENTS.md']).toBe('merged:[A,B]');
+  });
 });

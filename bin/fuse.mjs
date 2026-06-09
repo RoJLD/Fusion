@@ -22,6 +22,9 @@ export function readSource(name, dir) {
   for (const rel of walk(dir)) {
     const append = rel.endsWith('.append');
     const target = append ? rel.slice(0, -'.append'.length) : rel;
+    // NB : lecture en UTF-8 — Fusion suppose des dépôts texte. Un fichier binaire
+    // (image, blob) serait corrompu silencieusement. TODO Phase-C : détecter/ignorer
+    // les binaires (ou les copier en flux d'octets) avant de fusionner.
     files[target] = { content: readFileSync(join(dir, rel), 'utf8'), append };
   }
   return { name, files };
@@ -72,15 +75,20 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') opts.dryRun = true;
-    else if (a === '--out') opts.out = argv[++i];
-    else if (a === '--policy') opts.policy = argv[++i];
+    else if (a === '--out' || a === '--policy') {
+      const val = argv[++i];
+      if (val === undefined) throw new Error(`${a} attend un argument`);
+      if (a === '--out') opts.out = val; else opts.policy = val;
+    }
     else opts.pairs.push(a);
   }
   return opts;
 }
 
 function cmdMerge(argv) {
-  const opts = parseArgs(argv);
+  let opts;
+  try { opts = parseArgs(argv); }
+  catch (e) { console.error(`erreur: ${e.message}`); process.exit(2); }
   if (opts.pairs.length < 2) {
     console.error('usage: fuse merge [--dry-run] [--out <dir>] [--policy <rule>] <name=path> <name=path> [...]');
     process.exit(2);
@@ -96,7 +104,7 @@ function cmdMerge(argv) {
     const { files, conflicts } = runMerge({ sources, policy, dest: opts.out, dryRun: true });
     for (const path of Object.keys(files).sort()) console.log(`clean    ${path}`);
     for (const c of conflicts) console.log(`conflict ${c.path} (${c.providers.join(', ')})`);
-    console.log(`\n${Object.keys(files).length} clean, ${conflicts.length} conflict.`);
+    console.log(`\n${Object.keys(files).length} clean, ${conflicts.length} conflict${conflicts.length === 1 ? '' : 's'}.`);
     process.exit(conflicts.length ? 1 : 0);
   }
 
