@@ -50,6 +50,10 @@ export function runMerge({ sources, policy, dest, dryRun, idea = '', parentsMeta
   writeManifest(dest, {
     schema_version: 1,
     idea,
+    // TODO Phase-C : le CLI gagnera --url/--pin par parent (câblage cohabitation).
+    // En attendant, sans parentsMeta, upstreamUrl='' et pin='HEAD' sont des
+    // placeholders : writeManifest n'invalide pas, mais loadManifest rejettera un
+    // upstreamUrl vide. Acceptable tant que la cohabitation n'est pas branchée.
     parents: sources.map((s) => ({
       name: s.name,
       upstreamUrl: (parentsMeta[s.name] && parentsMeta[s.name].upstreamUrl) || '',
