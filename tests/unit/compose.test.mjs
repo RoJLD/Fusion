@@ -1,0 +1,56 @@
+import { describe, it, expect } from 'vitest';
+import { resolveMerge } from '../../src/compose.mjs';
+
+const f = (content, append = false) => ({ content, append });
+
+describe('resolveMerge', () => {
+  it('fusion disjointe : chaque fichier tagué from:<source>', () => {
+    const sources = [
+      { name: 'A', files: { 'a.txt': f('a') } },
+      { name: 'B', files: { 'b.txt': f('b') } },
+    ];
+    const { files, conflicts } = resolveMerge(sources, { default: 'manual', perPath: {} });
+    expect(conflicts).toEqual([]);
+    expect(files['a.txt']).toEqual({ content: 'a', provenance: 'from:A' });
+    expect(files['b.txt']).toEqual({ content: 'b', provenance: 'from:B' });
+  });
+
+  it('collision en défaut manual : signalée, fichier non écrit', () => {
+    const sources = [
+      { name: 'A', files: { 'README.md': f('a') } },
+      { name: 'B', files: { 'README.md': f('b') } },
+    ];
+    const { files, conflicts } = resolveMerge(sources, { default: 'manual', perPath: {} });
+    expect(files['README.md']).toBeUndefined();
+    expect(conflicts).toEqual([{ path: 'README.md', providers: ['A', 'B'] }]);
+  });
+
+  it('collision en prefer:B : B gagne, tag from:B', () => {
+    const sources = [
+      { name: 'A', files: { 'README.md': f('a') } },
+      { name: 'B', files: { 'README.md': f('b') } },
+    ];
+    const { files, conflicts } = resolveMerge(sources, { default: 'manual', perPath: { 'README.md': 'prefer:B' } });
+    expect(conflicts).toEqual([]);
+    expect(files['README.md']).toEqual({ content: 'b', provenance: 'from:B' });
+  });
+
+  it('fichiers .append : accumulés et tagués merged:', () => {
+    const sources = [
+      { name: 'A', files: { 'AGENTS.md': f('aaa') } },
+      { name: 'B', files: { 'AGENTS.md': f('bbb', true) } },
+    ];
+    const { files } = resolveMerge(sources, { default: 'manual', perPath: {} });
+    expect(files['AGENTS.md']).toEqual({ content: 'aaa\nbbb', provenance: 'merged:[A,B]' });
+  });
+
+  it('politique append sur collision : concatène + tag merged:', () => {
+    const sources = [
+      { name: 'A', files: { '.gitignore': f('node_modules/') } },
+      { name: 'B', files: { '.gitignore': f('dist/') } },
+    ];
+    const { files, conflicts } = resolveMerge(sources, { default: 'manual', perPath: { '.gitignore': 'append' } });
+    expect(conflicts).toEqual([]);
+    expect(files['.gitignore']).toEqual({ content: 'node_modules/\ndist/', provenance: 'merged:[A,B]' });
+  });
+});
