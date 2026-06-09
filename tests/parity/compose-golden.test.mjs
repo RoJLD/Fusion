@@ -3,11 +3,17 @@ import { resolveMerge } from '../../src/compose.mjs';
 
 const f = (content, append = false) => ({ content, append });
 
-// Reproduit le scénario canonique de repo-template : une base + un addon.
-// - addon overwrite un fichier existant (foo.txt)
-// - addon.bar.txt.append s'ajoute à la base bar.txt
+// Parité SÉMANTIQUE (pas byte-à-byte) avec Copy-AddonTree de repo-template :
+// une base + un addon, où
+// - addon overwrite un fichier existant (foo.txt)  → Copy-Item -Force
+// - addon bar.txt (append) s'ajoute à la base bar.txt → Add-Content
 // - addon apporte un fichier neuf (extra.txt)
-describe('parité Copy-AddonTree (golden)', () => {
+//
+// NORMALISATION ASSUMÉE : Copy-AddonTree sépare les fragments append par `\r\n`
+// (Add-Content sous Windows) ; resolveMerge opère sur des chaînes en mémoire et
+// normalise le séparateur en `\n` (cross-platform, décision D1). Le golden encode
+// donc la sémantique de fusion, PAS les fins de ligne natives — d'où `\n` ci-dessous.
+describe('parité Copy-AddonTree (sémantique ; séparateur normalisé \\r\\n→\\n)', () => {
   it('overlay overwrite + append + fichier neuf', () => {
     const sources = [
       { name: 'base', files: {
