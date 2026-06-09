@@ -53,4 +53,18 @@ describe('resolveMerge', () => {
     expect(conflicts).toEqual([]);
     expect(files['.gitignore']).toEqual({ content: 'node_modules/\ndist/', provenance: 'merged:[A,B]' });
   });
+
+  it('prefer:B avec un append:C : B base + C annexé, tag merged:', () => {
+    const sources = [
+      { name: 'A', files: { 'x.txt': f('A') } },
+      { name: 'B', files: { 'x.txt': f('B') } },
+      { name: 'C', files: { 'x.txt': f('C-extra', true) } },
+    ];
+    const { files, conflicts } = resolveMerge(sources, {
+      default: 'manual',
+      perPath: { 'x.txt': 'prefer:B' },
+    });
+    expect(conflicts).toEqual([]);
+    expect(files['x.txt']).toEqual({ content: 'B\nC-extra', provenance: 'merged:[B,C]' });
+  });
 });

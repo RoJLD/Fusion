@@ -26,9 +26,9 @@ export function resolveMerge(sources, policy = { default: 'manual', perPath: {} 
     const appends = frags.filter((p) => p.append);
 
     if (!collisions[path]) {
-      // 0 ou 1 writer : base writer(s) puis appends accumulés
-      const parts = [...writers, ...appends];
-      if (parts.length) files[path] = accumulate(parts);
+      // Pas de collision (0 ou 1 writer) : le writer éventuel + les appends accumulés.
+      // Invariant : byPath[path] contient toujours ≥ 1 fragment, donc parts aussi.
+      files[path] = accumulate([...writers, ...appends]);
       continue;
     }
 
