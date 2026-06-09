@@ -1,0 +1,13 @@
+{
+  "name": "fusion",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "fuse": "bin/fuse.mjs" },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^2.1.9"
+  }
+}

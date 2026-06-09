@@ -1,0 +1,6 @@
+{
+  "tier": 2,
+  "addons": [],
+  "language": "node",
+  "notes": "Bootstrappé en miroir de fork-cohabitation (tier-2-node). Enfant à venir de repo-template + fork-cohabitation (dogfood Phase Z)."
+}
