@@ -1,0 +1,82 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { readSource, runMerge } from '../../bin/fuse.mjs';
+
+let root;
+beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'fusion-e2e-')); });
+afterEach(() => { rmSync(root, { recursive: true, force: true }); });
+
+function makeRepo(name, files) {
+  const dir = join(root, name);
+  for (const [rel, content] of Object.entries(files)) {
+    const full = join(dir, rel);
+    mkdirSync(join(full, '..'), { recursive: true });
+    writeFileSync(full, content);
+  }
+  return dir;
+}
+
+describe('readSource', () => {
+  it('lit l\'arbre en sautant .git et détecte les .append', () => {
+    const dir = makeRepo('A', { 'src/x.txt': 'x', 'NOTES.md.append': 'note', '.git/HEAD': 'ref' });
+    const src = readSource('A', dir);
+    expect(src.files['src/x.txt']).toEqual({ content: 'x', append: false });
+    expect(src.files['NOTES.md']).toEqual({ content: 'note', append: true });
+    expect(src.files['.git/HEAD']).toBeUndefined();
+  });
+});
+
+describe('runMerge', () => {
+  it('dry-run : retourne le rapport sans rien écrire', () => {
+    const a = makeRepo('A', { 'a.txt': 'a', 'README.md': 'a' });
+    const b = makeRepo('B', { 'b.txt': 'b', 'README.md': 'b' });
+    const out = join(root, 'child');
+    const res = runMerge({
+      sources: [readSource('A', a), readSource('B', b)],
+      policy: { default: 'manual', perPath: {} },
+      dest: out,
+      dryRun: true,
+    });
+    expect(res.conflicts.map((c) => c.path)).toEqual(['README.md']);
+    expect(res.written).toBe(0);
+    expect(existsSync(out)).toBe(false);
+  });
+
+  it('écrit l\'enfant + fusion.json quand aucun conflit', () => {
+    const a = makeRepo('A', { 'a.txt': 'a' });
+    const b = makeRepo('B', { 'b.txt': 'b' });
+    const out = join(root, 'child');
+    const res = runMerge({
+      sources: [readSource('A', a), readSource('B', b)],
+      policy: { default: 'manual', perPath: {} },
+      dest: out,
+      dryRun: false,
+      parentsMeta: { A: { upstreamUrl: 'urlA', pin: 'v1.0.0' }, B: { upstreamUrl: 'urlB', pin: 'v2.0.0' } },
+    });
+    expect(res.conflicts).toEqual([]);
+    expect(res.written).toBe(2);
+    expect(readFileSync(join(out, 'a.txt'), 'utf8')).toBe('a');
+    const manifest = JSON.parse(readFileSync(join(out, 'fusion.json'), 'utf8'));
+    expect(manifest.schema_version).toBe(1);
+    expect(manifest.parents).toEqual([
+      { name: 'A', upstreamUrl: 'urlA', pin: 'v1.0.0', cadence: 'weekly' },
+      { name: 'B', upstreamUrl: 'urlB', pin: 'v2.0.0', cadence: 'weekly' },
+    ]);
+    expect(manifest.provenance).toEqual({ 'a.txt': 'from:A', 'b.txt': 'from:B' });
+  });
+
+  it('refuse d\'écrire si conflit en mode non-dry-run', () => {
+    const a = makeRepo('A', { 'README.md': 'a' });
+    const b = makeRepo('B', { 'README.md': 'b' });
+    const out = join(root, 'child');
+    expect(() => runMerge({
+      sources: [readSource('A', a), readSource('B', b)],
+      policy: { default: 'manual', perPath: {} },
+      dest: out,
+      dryRun: false,
+    })).toThrow(/conflit/i);
+    expect(existsSync(out)).toBe(false);
+  });
+});
