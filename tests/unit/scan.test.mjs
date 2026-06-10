@@ -35,4 +35,8 @@ describe('scanTree', () => {
     expect(s.ext['(none)']).toBe(1);
     expect(s.topDirs).toEqual(['(root)', 'sub']);
   });
+  it('purpose : saute HTML/badges, prend la premiere prose', () => {
+    const tree = { 'README.md': '<div align="center">\n\n![badge](x.png)\n\n# Titre\n\nLe vrai but ici.\n' };
+    expect(scanTree('A', tree).purpose).toBe('Le vrai but ici.');
+  });
 });

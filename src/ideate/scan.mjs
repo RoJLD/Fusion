@@ -2,7 +2,12 @@
 function firstParagraph(md) {
   for (const line of md.split('\n')) {
     const t = line.trim();
-    if (t && !t.startsWith('#')) return t;
+    if (!t) continue;
+    if (t.startsWith('#')) continue;                  // titre
+    if (t.startsWith('<')) continue;                  // HTML (ex. <div align="center">)
+    if (t.startsWith('![') || t.startsWith('[![')) continue; // badge / image
+    if (/^\[[^\]]*\]\([^)]*\)$/.test(t)) continue;    // ligne-lien seule
+    return t;
   }
   return '';
 }
