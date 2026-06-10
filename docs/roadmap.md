@@ -11,7 +11,7 @@ Phase  Description                          Status     Depends on  Effort
 ─────────────────────────────────────────────────────────────────────────
   A    Socle + manifeste                    SHIPPED    —           ~1j
   B    Moteur de fusion (compose+conflict)  SHIPPED    A           ~2-3j
-  C    Cohabitation multi-upstream          PLANNED    A,B         ~2j
+  C    Cohabitation multi-upstream          SHIPPED    A,B         ~2j
   D    Idéation (fuse ideate)               PLANNED    A,B         ~1-2j
   Z    Cross-cutting + dogfood              PLANNED    A-D         ~1j
 ```

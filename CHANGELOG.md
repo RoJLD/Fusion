@@ -11,3 +11,6 @@ Format : [Keep a Changelog](https://keepachangelog.com/). Versions : [SemVer](ht
 - Détection de collision inter-parents + politiques (`manual` / `append` / `prefer:<name>`).
 - Moteur de merge pur N-sources (`resolveMerge`).
 - Commande `fuse merge [--dry-run]` : rapport par fichier + écriture de l'enfant + `fusion.json`.
+- Capture des `upstreamUrl`/`pin` par parent au `merge` (auto via git + surcharges `--url`/`--pin`) — `fusion.json` re-chargeable.
+- Cohabitation multi-upstream : `fuse watch <parent>|--all|--due` (releases), `fuse drift [<parent>]` (dérive vs parent@pin), `fuse bump <parent> <tag>` (dry-run go/no-go par re-merge).
+- Durcissement sécurité des appels git (validation ref/url anti-injection, `protocol.ext.allow=never`, pas de suivi de symlink).

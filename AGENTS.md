@@ -1,20 +1,25 @@
 # AI agent context for Fusion
 
 `Fusion` est un CLI Node ESM zéro-dépendance (`fuse`) qui fusionne 2+ repos parents
-en un produit enfant reconstructible, et (Phase C) le garde synchronisé avec chaque
-parent comme upstream. 3e sommet de l'écosystème de Robin (repo-template / fork-cohabitation / Fusion).
+en un produit enfant reconstructible, et le garde synchronisé avec chaque parent
+comme upstream (cohabitation multi-upstream). 3e sommet de l'écosystème de Robin
+(repo-template / fork-cohabitation / Fusion).
 
 ## File layout
-- `bin/fuse.mjs` — CLI (merge [--dry-run])
+- `bin/fuse.mjs` — CLI (merge / watch / drift / bump) + I/O disque
 - `src/manifest.mjs` — contrat `fusion.json`
 - `src/provenance.mjs` — vocabulaire d'origine (`from:` / `merged:` / `fusion`)
 - `src/conflict.mjs` — décision de collision inter-parents
 - `src/compose.mjs` — merge pur N-sources
-- `tests/` — unit + parity (golden) + e2e
+- `src/cohabit/` — cohabitation multi-upstream : `release-watch` (semver), `cadence`, `parent-ref` (git I/O), `drift`, `bump`
+- `tests/` — unit + parity (golden) + e2e (intégration git via fixtures)
 
 ## Common commands
 - `npm test` — Vitest
 - `node bin/fuse.mjs merge --dry-run <name=path>...` — rapport par fichier
+- `node bin/fuse.mjs watch <parent>|--all|--due --child <enfant>` — veille de releases par parent
+- `node bin/fuse.mjs drift [<parent>] --child <enfant>` — dérive vs parent@pin
+- `node bin/fuse.mjs bump <parent> <tag> --child <enfant>` — dry-run go/no-go (re-merge)
 
 ## Conventions
 - Commit : Conventional Commits (`feat(scope): …`)
