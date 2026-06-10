@@ -2,6 +2,7 @@
 import { readdirSync, statSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, dirname, sep, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { resolveMerge } from '../src/compose.mjs';
 import { writeManifest } from '../src/manifest.mjs';
 
@@ -30,6 +31,18 @@ export function readSource(name, dir) {
   return { name, files };
 }
 
+// Dérive { upstreamUrl, pin } d'un parent depuis son dépôt git local (ADR-C1).
+// Surcharges prioritaires via `overrides` (--url/--pin). pin = dernier tag, sinon SHA court.
+export function deriveParentMeta(dir, overrides = {}) {
+  const tryGit = (args, fallback = '') => {
+    try { return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] }).trim(); }
+    catch { return fallback; }
+  };
+  const upstreamUrl = overrides.upstreamUrl ?? tryGit(['remote', 'get-url', 'origin'], '');
+  const pin = overrides.pin ?? (tryGit(['describe', '--tags', '--abbrev=0'], '') || tryGit(['rev-parse', '--short', 'HEAD'], 'HEAD'));
+  return { upstreamUrl, pin };
+}
+
 // Orchestration testable : merge pur + I/O disque optionnelle.
 export function runMerge({ sources, policy, dest, dryRun, idea = '', parentsMeta = {} }) {
   const { files, conflicts } = resolveMerge(sources, policy);
@@ -53,10 +66,9 @@ export function runMerge({ sources, policy, dest, dryRun, idea = '', parentsMeta
   writeManifest(dest, {
     schema_version: 1,
     idea,
-    // TODO Phase-C : le CLI gagnera --url/--pin par parent (câblage cohabitation).
-    // En attendant, sans parentsMeta, upstreamUrl='' et pin='HEAD' sont des
-    // placeholders : writeManifest n'invalide pas, mais loadManifest rejettera un
-    // upstreamUrl vide. Acceptable tant que la cohabitation n'est pas branchée.
+    // parentsMeta est peuplé par deriveParentMeta (C6) : upstreamUrl/pin dérivés du
+    // dépôt git local, avec surcharges --url/--pin. Sans parentsMeta, upstreamUrl=''
+    // et pin='HEAD' (loadManifest rejettera upstreamUrl vide — usage interne tests uniquement).
     parents: sources.map((s) => ({
       name: s.name,
       upstreamUrl: (parentsMeta[s.name] && parentsMeta[s.name].upstreamUrl) || '',
@@ -71,7 +83,7 @@ export function runMerge({ sources, policy, dest, dryRun, idea = '', parentsMeta
 // --- CLI ------------------------------------------------------------------
 // Parse "name=path" ou "path" (name = basename). Options : --dry-run, --out <dir>, --policy <rule>.
 export function parseArgs(argv) {
-  const opts = { dryRun: false, out: 'child', policy: 'manual', pairs: [] };
+  const opts = { dryRun: false, out: 'child', policy: 'manual', pairs: [], urls: {}, pins: {} };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') opts.dryRun = true;
@@ -79,6 +91,13 @@ export function parseArgs(argv) {
       const val = argv[++i];
       if (val === undefined) throw new Error(`${a} attend un argument`);
       if (a === '--out') opts.out = val; else opts.policy = val;
+    }
+    else if (a === '--url' || a === '--pin') {
+      const val = argv[++i];
+      if (val === undefined) throw new Error(`${a} attend un argument name=value`);
+      const eq = val.indexOf('=');
+      if (eq < 0) throw new Error(`${a} attend name=value`);
+      (a === '--url' ? opts.urls : opts.pins)[val.slice(0, eq)] = val.slice(eq + 1);
     }
     else opts.pairs.push(a);
   }
@@ -93,11 +112,13 @@ function cmdMerge(argv) {
     console.error('usage: fuse merge [--dry-run] [--out <dir>] [--policy <rule>] <name=path> <name=path> [...]');
     process.exit(2);
   }
-  const sources = opts.pairs.map((arg) => {
+  const parsed = opts.pairs.map((arg) => {
     const eq = arg.indexOf('=');
-    const [name, p] = eq >= 0 ? [arg.slice(0, eq), arg.slice(eq + 1)] : [basename(arg), arg];
-    return readSource(name, resolve(p));
+    return eq >= 0 ? [arg.slice(0, eq), arg.slice(eq + 1)] : [basename(arg), arg];
   });
+  const sources = parsed.map(([name, p]) => readSource(name, resolve(p)));
+  const parentsMeta = Object.fromEntries(parsed.map(([name, p]) =>
+    [name, deriveParentMeta(resolve(p), { upstreamUrl: opts.urls[name], pin: opts.pins[name] })]));
   const policy = { default: opts.policy, perPath: {} };
 
   if (opts.dryRun) {
@@ -109,7 +130,7 @@ function cmdMerge(argv) {
   }
 
   try {
-    const { written } = runMerge({ sources, policy, dest: resolve(opts.out), dryRun: false });
+    const { written } = runMerge({ sources, policy, dest: resolve(opts.out), dryRun: false, parentsMeta });
     console.log(`Fusion écrite dans ${resolve(opts.out)} (${written} fichiers + fusion.json).`);
   } catch (e) {
     console.error(e.message);
