@@ -18,3 +18,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/). Versions : [SemVer](ht
 - CI GitHub Actions (matrice Node 20/22, `npm ci` + `npm test`).
 - Conteneurisation (`Dockerfile` + `deploy/` : k8s CronJob, docker-compose, cron/systemd) pour `fuse watch --due --child` planifié.
 - Exemple dogfood (`examples/dogfood.mjs`) : pipeline `ideate → merge dry-run` sur les parents canoniques.
+- Politiques de conflit par-chemin (`--policy-path <relpath>=<rule>`) + `prefer:<parent>` global gracieux (laisse les conflits hors-parent au lieu de planter).
+- Veille : tags sans préfixe `v` (ex. `1.14.7`) + `tagPattern` optionnel par parent dans `fusion.json` (validé).
+- `fuse ideate` : détection du « But » ignore HTML/badges/liens (1re ligne de prose).
+- Sécurité : `walk` saute les artefacts de build (`node_modules`/`.venv`/`__pycache__`/`target`…) ; `tagPattern` garde-fou.

@@ -20,7 +20,7 @@ comme upstream (cohabitation multi-upstream). 3e sommet de l'écosystème de Rob
 ## Common commands
 - `npm test` — Vitest
 - `node bin/fuse.mjs ideate <name=path>... [--out <f>]` — dossier de synergie (idéation)
-- `node bin/fuse.mjs merge --dry-run <name=path>...` — rapport par fichier
+- `node bin/fuse.mjs merge [--dry-run] [--policy <rule>] [--policy-path <relpath>=<rule>]... <name=path>...` — fusion + rapport (politiques par-chemin ; `prefer:<parent>` global gracieux)
 - `node bin/fuse.mjs watch <parent>|--all|--due --child <enfant>` — veille de releases par parent
 - `node bin/fuse.mjs drift [<parent>] --child <enfant>` — dérive vs parent@pin
 - `node bin/fuse.mjs bump <parent> <tag> --child <enfant>` — dry-run go/no-go (re-merge)
@@ -30,6 +30,7 @@ comme upstream (cohabitation multi-upstream). 3e sommet de l'écosystème de Rob
 - Commit : Conventional Commits (`feat(scope): …`)
 - Spec avant plan (voir `docs/specs/`), ADRs numérotés avec `## Revisit if`
 - `notes/` gitignored ; logique pure séparée de l'I/O (testabilité)
+- `fusion.json` : un parent accepte un `tagPattern` optionnel (regex, défaut `v?\d+\.\d+\.\d+`) pour la veille
 
 ## Don'ts
 - Ne pas fusionner silencieusement un conflit (défaut = `manual` + rapport)

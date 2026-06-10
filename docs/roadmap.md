@@ -14,6 +14,7 @@ Phase  Description                          Status     Depends on  Effort
   C    Cohabitation multi-upstream          SHIPPED    A,B         ~2j
   D    Idéation (fuse ideate)               SHIPPED    A,B         ~1-2j
   Z    Cross-cutting + dogfood              SHIPPED    A-D         ~1j
+  E    Durcissement usabilité (dogfood)     SHIPPED    A-Z         ~1j
 ```
 
 ## Out-of-scope (voir spec §11)
