@@ -14,3 +14,4 @@ Format : [Keep a Changelog](https://keepachangelog.com/). Versions : [SemVer](ht
 - Capture des `upstreamUrl`/`pin` par parent au `merge` (auto via git + surcharges `--url`/`--pin`) — `fusion.json` re-chargeable.
 - Cohabitation multi-upstream : `fuse watch <parent>|--all|--due` (releases), `fuse drift [<parent>]` (dérive vs parent@pin), `fuse bump <parent> <tag>` (dry-run go/no-go par re-merge).
 - Durcissement sécurité des appels git (validation ref/url anti-injection, `protocol.ext.allow=never`, pas de suivi de symlink).
+- Idéation : `fuse ideate <name=path>… [--out <f>]` — dossier de synergie déterministe (capacités par parent, complémentarité, recouvrements, prompt agent). Lecture seule des parents.

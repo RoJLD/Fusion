@@ -6,16 +6,18 @@ comme upstream (cohabitation multi-upstream). 3e sommet de l'écosystème de Rob
 (repo-template / fork-cohabitation / Fusion).
 
 ## File layout
-- `bin/fuse.mjs` — CLI (merge / watch / drift / bump) + I/O disque
+- `bin/fuse.mjs` — CLI (ideate / merge / watch / drift / bump) + I/O disque
 - `src/manifest.mjs` — contrat `fusion.json`
 - `src/provenance.mjs` — vocabulaire d'origine (`from:` / `merged:` / `fusion`)
 - `src/conflict.mjs` — décision de collision inter-parents
 - `src/compose.mjs` — merge pur N-sources
+- `src/ideate/` — idéation : `scan` (capacités déterministes) + `synergy` (complémentarité/recouvrement/dossier)
 - `src/cohabit/` — cohabitation multi-upstream : `release-watch` (semver), `cadence`, `parent-ref` (git I/O), `drift`, `bump`
 - `tests/` — unit + parity (golden) + e2e (intégration git via fixtures)
 
 ## Common commands
 - `npm test` — Vitest
+- `node bin/fuse.mjs ideate <name=path>... [--out <f>]` — dossier de synergie (idéation)
 - `node bin/fuse.mjs merge --dry-run <name=path>...` — rapport par fichier
 - `node bin/fuse.mjs watch <parent>|--all|--due --child <enfant>` — veille de releases par parent
 - `node bin/fuse.mjs drift [<parent>] --child <enfant>` — dérive vs parent@pin
