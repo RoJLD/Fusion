@@ -4,7 +4,14 @@
 const DEFAULT_TAG = 'v?\\d+\\.\\d+\\.\\d+';
 
 export function parseStableTags(lsRemoteOutput, tagPattern = DEFAULT_TAG) {
-  const re = new RegExp(`refs/tags/(${tagPattern})$`, 'gm');
+  // tagPattern peut venir d'un fusion.json tiers : on garde-fou contre un type invalide
+  // et une regex malformée (erreur claire plutôt qu'un crash cryptique au watch).
+  if (typeof tagPattern !== 'string' || tagPattern.length === 0 || tagPattern.length > 200) {
+    throw new Error(`tagPattern invalide (string non vide, <= 200 car.) : ${JSON.stringify(tagPattern)}`);
+  }
+  let re;
+  try { re = new RegExp(`refs/tags/(${tagPattern})$`, 'gm'); }
+  catch (e) { throw new Error(`tagPattern n'est pas une regex valide (${tagPattern}) : ${e.message}`); }
   return [...lsRemoteOutput.matchAll(re)].map((m) => m[1]);
 }
 

@@ -14,6 +14,12 @@ describe('parseStableTags', () => {
     const out = 'a\trefs/tags/rel-2.0.1\n';
     expect(parseStableTags(out, 'rel-(?:\\d+\\.\\d+\\.\\d+)')).toEqual(['rel-2.0.1']);
   });
+  it('parseStableTags : tagPattern regex malformee -> erreur claire', () => {
+    expect(() => parseStableTags('a\trefs/tags/v1.0.0\n', '(')).toThrow(/regex valide/);
+  });
+  it('parseStableTags : tagPattern non-string -> erreur', () => {
+    expect(() => parseStableTags('x', 123)).toThrow(/invalide/);
+  });
 });
 
 describe('cmpSemver', () => {
