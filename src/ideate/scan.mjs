@@ -7,6 +7,8 @@ function firstParagraph(md) {
     if (t.startsWith('<')) continue;                  // HTML (ex. <div align="center">)
     if (t.startsWith('![') || t.startsWith('[![')) continue; // badge / image
     if (/^\[[^\]]*\]\([^)]*\)$/.test(t)) continue;    // ligne-lien seule
+    // Doit ressembler à de la prose : >= 2 mots alphabétiques (saute ASCII-art, séparateurs).
+    if ((t.match(/[A-Za-zÀ-ÿ]{2,}/g) || []).length < 2) continue;
     return t;
   }
   return '';

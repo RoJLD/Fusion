@@ -39,4 +39,8 @@ describe('scanTree', () => {
     const tree = { 'README.md': '<div align="center">\n\n![badge](x.png)\n\n# Titre\n\nLe vrai but ici.\n' };
     expect(scanTree('A', tree).purpose).toBe('Le vrai but ici.');
   });
+  it('purpose : saute ASCII-art et separateurs (< 2 mots), prend la prose', () => {
+    const tree = { 'README.md': '██╗ ██\n\n·\n\nUn outil qui fait X.\n' };
+    expect(scanTree('A', tree).purpose).toBe('Un outil qui fait X.');
+  });
 });
