@@ -25,4 +25,13 @@ describe('runIdeate', () => {
     expect(markdown).toContain('Outil node.');
     expect(markdown).toContain('Prompt agent');
   });
+
+  it('génère n*(n-1)/2 paires en ordre canonique pour 3 parents', () => {
+    const a = makeRepo({ 'a.txt': 'A' });
+    const b = makeRepo({ 'b.txt': 'B' });
+    const c = makeRepo({ 'c.txt': 'C' });
+    const { pairs } = runIdeate([readSource('A', a), readSource('B', b), readSource('C', c)]);
+    expect(pairs.length).toBe(3);
+    expect(pairs.map((p) => `${p.a}${p.b}`)).toEqual(['AB', 'AC', 'BC']);
+  });
 });

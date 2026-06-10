@@ -188,7 +188,11 @@ export function parseArgs(argv) {
 function cmdIdeate(argv) {
   try {
     const opts = { out: null, pairs: [] };
-    for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--out') opts.out = argv[++i]; else opts.pairs.push(a); }
+    for (let i = 0; i < argv.length; i++) {
+      const a = argv[i];
+      if (a === '--out') { opts.out = argv[++i]; if (opts.out === undefined) throw new Error('--out attend un fichier'); }
+      else opts.pairs.push(a);
+    }
     if (opts.pairs.length < 2) { console.error('usage: fuse ideate <name=path> <name=path> [...] [--out <fichier.md>]'); process.exit(2); }
     const sources = opts.pairs.map((arg) => {
       const eq = arg.indexOf('=');
