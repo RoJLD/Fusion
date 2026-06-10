@@ -23,6 +23,12 @@ describe('deriveParentMeta', () => {
     const meta = deriveParentMeta(repo, { upstreamUrl: 'https://x/y.git', pin: 'v9.9.9' });
     expect(meta).toEqual({ upstreamUrl: 'https://x/y.git', pin: 'v9.9.9' });
   });
+  it('fallback : pin = SHA court quand aucun tag', () => {
+    const repo = makeGitRepo({ 'a.txt': 'A' }); // pas de tag
+    tmps.push(repo);
+    const meta = deriveParentMeta(repo, {});
+    expect(meta.pin).toMatch(/^[0-9a-f]{7,40}$/);
+  });
 });
 
 describe('round-trip merge → loadManifest', () => {
@@ -44,5 +50,19 @@ describe('round-trip merge → loadManifest', () => {
     const m = loadManifest(out); // ne doit PAS lever
     expect(m.parents.find((p) => p.name === 'A').pin).toBe('v1.0.0');
     expect(m.parents.find((p) => p.name === 'A').upstreamUrl).toBe(`file://${a}`);
+  });
+
+  it('surcharge de pin propagée jusqu’à fusion.json', () => {
+    const a = makeGitRepo({ 'a.txt': 'A' }, { tag: 'v1.0.0' });
+    tmps.push(a);
+    const out = mkdtempSync(join(tmpdir(), 'fusion-child-')); tmps.push(out);
+    runMerge({
+      sources: [readSource('A', a)],
+      policy: { default: 'manual', perPath: {} },
+      dest: out,
+      dryRun: false,
+      parentsMeta: { A: deriveParentMeta(a, { upstreamUrl: `file://${a}`, pin: 'v9.9.9' }) },
+    });
+    expect(loadManifest(out).parents.find((p) => p.name === 'A').pin).toBe('v9.9.9');
   });
 });

@@ -96,7 +96,7 @@ export function parseArgs(argv) {
       const val = argv[++i];
       if (val === undefined) throw new Error(`${a} attend un argument name=value`);
       const eq = val.indexOf('=');
-      if (eq < 0) throw new Error(`${a} attend name=value`);
+      if (eq <= 0 || eq === val.length - 1) throw new Error(`${a} attend name=value (nom et valeur non vides)`);
       (a === '--url' ? opts.urls : opts.pins)[val.slice(0, eq)] = val.slice(eq + 1);
     }
     else opts.pairs.push(a);
@@ -117,11 +117,10 @@ function cmdMerge(argv) {
     return eq >= 0 ? [arg.slice(0, eq), arg.slice(eq + 1)] : [basename(arg), arg];
   });
   const sources = parsed.map(([name, p]) => readSource(name, resolve(p)));
-  const parentsMeta = Object.fromEntries(parsed.map(([name, p]) =>
-    [name, deriveParentMeta(resolve(p), { upstreamUrl: opts.urls[name], pin: opts.pins[name] })]));
   const policy = { default: opts.policy, perPath: {} };
 
   if (opts.dryRun) {
+    // Dry-run : pas de capture des pins (évite des appels git inutiles, ex. en CI sans remote).
     const { files, conflicts } = runMerge({ sources, policy, dest: opts.out, dryRun: true });
     for (const path of Object.keys(files).sort()) console.log(`clean    ${path}`);
     for (const c of conflicts) console.log(`conflict ${c.path} (${c.providers.join(', ')})`);
@@ -130,6 +129,8 @@ function cmdMerge(argv) {
   }
 
   try {
+    const parentsMeta = Object.fromEntries(parsed.map(([name, p]) =>
+      [name, deriveParentMeta(resolve(p), { upstreamUrl: opts.urls[name], pin: opts.pins[name] })]));
     const { written } = runMerge({ sources, policy, dest: resolve(opts.out), dryRun: false, parentsMeta });
     console.log(`Fusion écrite dans ${resolve(opts.out)} (${written} fichiers + fusion.json).`);
   } catch (e) {
