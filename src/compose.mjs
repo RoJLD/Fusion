@@ -49,3 +49,24 @@ export function resolveMerge(sources, policy = { default: 'manual', perPath: {} 
   }
   return { files, conflicts };
 }
+
+// Variante chemins-seuls de resolveMerge : memes decisions, sans toucher au contenu.
+// Pour le rapport `merge --dry-run`. sources : [{ name, files: { [path]: { append } } }].
+export function planMerge(sources, policy = { default: 'manual', perPath: {} }) {
+  const byPath = {};
+  for (const s of sources) {
+    for (const [path, file] of Object.entries(s.files)) {
+      (byPath[path] ||= []).push({ name: s.name, append: file.append });
+    }
+  }
+  const collisions = classifyCollisions(sources);
+  const clean = [];
+  const conflicts = [];
+  for (const [path] of Object.entries(byPath)) {
+    if (!collisions[path]) { clean.push(path); continue; }
+    const decision = resolvePolicy(path, collisions[path], policy);
+    if (decision.action === 'manual') conflicts.push({ path, providers: collisions[path] });
+    else clean.push(path);
+  }
+  return { clean: clean.sort(), conflicts };
+}

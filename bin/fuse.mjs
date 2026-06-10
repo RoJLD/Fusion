@@ -3,7 +3,7 @@ import { readdirSync, statSync, readFileSync, mkdirSync, writeFileSync } from 'n
 import { join, relative, resolve, dirname, sep, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { resolveMerge } from '../src/compose.mjs';
+import { resolveMerge, planMerge } from '../src/compose.mjs';
 import { loadManifest, writeManifest } from '../src/manifest.mjs';
 import { compareToLatest } from '../src/cohabit/release-watch.mjs';
 import { dueParents } from '../src/cohabit/cadence.mjs';
@@ -43,6 +43,30 @@ export function readSource(name, dir) {
     // (image, blob) serait corrompu silencieusement. TODO Phase-C : détecter/ignorer
     // les binaires (ou les copier en flux d'octets) avant de fusionner.
     files[target] = { content: readFileSync(join(dir, rel), 'utf8'), append };
+  }
+  return { name, files };
+}
+
+// Variante chemins-seuls (pour merge --dry-run) : pas de lecture de contenu.
+export function readSourcePaths(name, dir) {
+  const files = {};
+  for (const rel of walk(dir)) {
+    const append = rel.endsWith('.append');
+    const target = append ? rel.slice(0, -'.append'.length) : rel;
+    files[target] = { append };
+  }
+  return { name, files };
+}
+
+// Variante "meta" (pour ideate) : tous les chemins, mais contenu uniquement des fichiers
+// que le scan exploite (package.json → commandes ; README/AGENTS → But). Les autres : ''.
+const IDEATE_META = new Set(['package.json', 'README.md', 'AGENTS.md']);
+export function readSourceMeta(name, dir) {
+  const files = {};
+  for (const rel of walk(dir)) {
+    const append = rel.endsWith('.append');
+    const target = append ? rel.slice(0, -'.append'.length) : rel;
+    files[target] = { content: IDEATE_META.has(target) ? readFileSync(join(dir, rel), 'utf8') : '', append };
   }
   return { name, files };
 }
@@ -213,7 +237,7 @@ function cmdIdeate(argv) {
     const sources = opts.pairs.map((arg) => {
       const eq = arg.indexOf('=');
       const [name, p] = eq >= 0 ? [arg.slice(0, eq), arg.slice(eq + 1)] : [basename(arg), arg];
-      return readSource(name, resolve(p));
+      return readSourceMeta(name, resolve(p));
     });
     const { markdown } = runIdeate(sources);
     if (opts.out) { writeFileSync(resolve(opts.out), markdown + '\n'); console.log(`Dossier de synergie écrit : ${resolve(opts.out)}`); }
@@ -234,19 +258,20 @@ function cmdMerge(argv) {
     const eq = arg.indexOf('=');
     return eq >= 0 ? [arg.slice(0, eq), arg.slice(eq + 1)] : [basename(arg), arg];
   });
-  const sources = parsed.map(([name, p]) => readSource(name, resolve(p)));
   const policy = { default: opts.policy, perPath: opts.policyPaths };
 
   if (opts.dryRun) {
-    // Dry-run : pas de capture des pins (évite des appels git inutiles, ex. en CI sans remote).
-    const { files, conflicts } = runMerge({ sources, policy, dest: opts.out, dryRun: true });
-    for (const path of Object.keys(files).sort()) console.log(`clean    ${path}`);
+    // Dry-run : chemins seuls (pas de lecture de contenu, pas de capture des pins).
+    const sources = parsed.map(([name, p]) => readSourcePaths(name, resolve(p)));
+    const { clean, conflicts } = planMerge(sources, policy);
+    for (const path of clean) console.log(`clean    ${path}`);
     for (const c of conflicts) console.log(`conflict ${c.path} (${c.providers.join(', ')})`);
-    console.log(`\n${Object.keys(files).length} clean, ${conflicts.length} conflict${conflicts.length === 1 ? '' : 's'}.`);
+    console.log(`\n${clean.length} clean, ${conflicts.length} conflict${conflicts.length === 1 ? '' : 's'}.`);
     process.exit(conflicts.length ? 1 : 0);
   }
 
   try {
+    const sources = parsed.map(([name, p]) => readSource(name, resolve(p)));
     const parentsMeta = Object.fromEntries(parsed.map(([name, p]) =>
       [name, deriveParentMeta(resolve(p), { upstreamUrl: opts.urls[name], pin: opts.pins[name] })]));
     const { written } = runMerge({ sources, policy, dest: resolve(opts.out), dryRun: false, parentsMeta });
@@ -319,4 +344,4 @@ function main(argv) {
   process.exit(2);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));

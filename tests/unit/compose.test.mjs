@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveMerge } from '../../src/compose.mjs';
+import { resolveMerge, planMerge } from '../../src/compose.mjs';
 
 const f = (content, append = false) => ({ content, append });
 
@@ -66,5 +66,23 @@ describe('resolveMerge', () => {
     });
     expect(conflicts).toEqual([]);
     expect(files['x.txt']).toEqual({ content: 'B\nC-extra', provenance: 'merged:[B,C]' });
+  });
+});
+
+describe('planMerge (parite chemins-seuls avec resolveMerge)', () => {
+  const strip = (sources) => sources.map((s) => ({
+    name: s.name,
+    files: Object.fromEntries(Object.entries(s.files).map(([p, fl]) => [p, { append: fl.append }])),
+  }));
+  it('memes clean/conflits (no-collision, manual, resolu, append)', () => {
+    const sources = [
+      { name: 'A', files: { 'a.txt': f('a'), 'r.txt': f('a'), 'g.txt': f('a'), 'n.md': f('x') } },
+      { name: 'B', files: { 'b.txt': f('b'), 'r.txt': f('b'), 'g.txt': f('b'), 'n.md': f('y', true) } },
+    ];
+    const policy = { default: 'manual', perPath: { 'g.txt': 'prefer:B' } };
+    const full = resolveMerge(sources, policy);
+    const plan = planMerge(strip(sources), policy);
+    expect(plan.clean).toEqual(Object.keys(full.files).sort());
+    expect(plan.conflicts).toEqual(full.conflicts);
   });
 });

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readSource, runMerge } from '../../bin/fuse.mjs';
+import { readSource, readSourcePaths, readSourceMeta, runMerge } from '../../bin/fuse.mjs';
 
 let root;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'fusion-e2e-')); });
@@ -38,6 +38,23 @@ describe('readSource', () => {
     const src = readSource('A', dir);
     expect(src.files['src/keep.txt']).toEqual({ content: 'k', append: false });
     expect(Object.keys(src.files)).toEqual(['src/keep.txt']);
+  });
+
+  it('readSourcePaths : chemins seuls, sans contenu, saute les artefacts', () => {
+    const dir = makeRepo('A', { 'src/x.txt': 'x', 'node_modules/d/i.js': 'j', 'NOTES.md.append': 'n' });
+    const s = readSourcePaths('A', dir);
+    expect(s.files['src/x.txt']).toEqual({ append: false });
+    expect(s.files['NOTES.md']).toEqual({ append: true });
+    expect(s.files['node_modules/d/i.js']).toBeUndefined();
+    expect('content' in s.files['src/x.txt']).toBe(false);
+  });
+
+  it('readSourceMeta : contenu des fichiers meta seulement', () => {
+    const dir = makeRepo('A', { 'package.json': '{"scripts":{"test":"vitest"}}', 'README.md': '# T\n\nLe but.', 'src/x.txt': 'xxx' });
+    const s = readSourceMeta('A', dir);
+    expect(s.files['package.json'].content).toContain('vitest');
+    expect(s.files['README.md'].content).toContain('Le but.');
+    expect(s.files['src/x.txt']).toEqual({ content: '', append: false });
   });
 });
 
