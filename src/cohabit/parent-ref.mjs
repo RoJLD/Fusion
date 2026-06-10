@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, readdirSync, statSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, readdirSync, lstatSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 
@@ -50,8 +50,10 @@ export function readTree(dir) {
     for (const e of readdirSync(d)) {
       if (e === '.git') continue;
       const full = join(d, e);
-      if (statSync(full).isDirectory()) walk(full);
-      else out[relative(dir, full).split(sep).join('/')] = readFileSync(full, 'utf8');
+      const st = lstatSync(full); // lstat : ne pas suivre les symlinks (parent tiers → traversal)
+      if (st.isSymbolicLink()) continue;
+      if (st.isDirectory()) walk(full);
+      else if (st.isFile()) out[relative(dir, full).split(sep).join('/')] = readFileSync(full, 'utf8');
     }
   };
   walk(dir);
