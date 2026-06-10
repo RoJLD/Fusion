@@ -197,48 +197,54 @@ function cmdMerge(argv) {
 }
 
 function cmdWatch(argv) {
-  const opts = { all: false, due: false, name: null, child: '.' };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === '--all') opts.all = true; else if (a === '--due') opts.due = true;
-    else if (a === '--child') opts.child = argv[++i]; else opts.name = a;
-  }
-  if (!opts.all && !opts.due && !opts.name) { console.error('usage: fuse watch <parent>|--all|--due [--child <dir>]'); process.exit(2); }
-  const res = runWatch(resolve(opts.child), opts, Date.now());
-  let alert = false;
-  for (const r of res) {
-    if (!r.comparable) console.log(`${r.name} : pin non-semver -- veille par tag impossible.`);
-    else if (r.alert) { alert = true; console.log(`${r.name} : ALERTE -- ${r.latest} disponible (nouveaux : ${r.newer.join(', ')}).`); }
-    else console.log(`${r.name} : a jour (${r.latest ?? 'aucun tag'}).`);
-  }
-  process.exit(alert ? 10 : 0);
+  try {
+    const opts = { all: false, due: false, name: null, child: '.' };
+    for (let i = 0; i < argv.length; i++) {
+      const a = argv[i];
+      if (a === '--all') opts.all = true; else if (a === '--due') opts.due = true;
+      else if (a === '--child') opts.child = argv[++i]; else opts.name = a;
+    }
+    if (!opts.all && !opts.due && !opts.name) { console.error('usage: fuse watch <parent>|--all|--due [--child <dir>]'); process.exit(2); }
+    const res = runWatch(resolve(opts.child), opts, Date.now());
+    let alert = false;
+    for (const r of res) {
+      if (!r.comparable) console.log(`${r.name} : pin non-semver -- veille par tag impossible.`);
+      else if (r.alert) { alert = true; console.log(`${r.name} : ALERTE -- ${r.latest} disponible (nouveaux : ${r.newer.join(', ')}).`); }
+      else console.log(`${r.name} : a jour (${r.latest ?? 'aucun tag'}).`);
+    }
+    process.exit(alert ? 10 : 0);
+  } catch (e) { console.error(`erreur: ${e.message}`); process.exit(2); }
 }
 
 function cmdDrift(argv) {
-  const opts = { child: '.', name: null };
-  for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--child') opts.child = argv[++i]; else opts.name = a; }
-  const manifest = loadManifest(resolve(opts.child));
-  const names = opts.name ? [opts.name] : manifest.parents.map((p) => p.name);
-  let drifted = false;
-  for (const name of names) {
-    const r = runDriftCmd(resolve(opts.child), name);
-    if (r.drifted) drifted = true;
-    for (const rep of r.reports) console.log(`${rep.kind.padEnd(12)} (${rep.parent}) ${rep.file}`);
-    if (!r.reports.length) console.log(`${name} : aucune derive.`);
-  }
-  process.exit(drifted ? 1 : 0);
+  try {
+    const opts = { child: '.', name: null };
+    for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--child') opts.child = argv[++i]; else opts.name = a; }
+    const manifest = loadManifest(resolve(opts.child));
+    const names = opts.name ? [opts.name] : manifest.parents.map((p) => p.name);
+    let drifted = false;
+    for (const name of names) {
+      const r = runDriftCmd(resolve(opts.child), name);
+      if (r.drifted) drifted = true;
+      for (const rep of r.reports) console.log(`${rep.kind.padEnd(12)} (${rep.parent}) ${rep.file}`);
+      if (!r.reports.length) console.log(`${name} : aucune derive.`);
+    }
+    process.exit(drifted ? 1 : 0);
+  } catch (e) { console.error(`erreur: ${e.message}`); process.exit(2); }
 }
 
 function cmdBump(argv) {
-  const opts = { child: '.', name: null, tag: null };
-  const rest = [];
-  for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--child') opts.child = argv[++i]; else rest.push(a); }
-  [opts.name, opts.tag] = rest;
-  if (!opts.name || !opts.tag) { console.error('usage: fuse bump <parent> <tag> [--child <dir>]'); process.exit(2); }
-  const { results, markdown } = runBumpCmd(resolve(opts.child), opts.name, opts.tag);
-  console.log(markdown);
-  const bad = results.some((r) => r.status !== 'clean');
-  process.exit(bad ? 10 : 0);
+  try {
+    const opts = { child: '.', name: null, tag: null };
+    const rest = [];
+    for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--child') opts.child = argv[++i]; else rest.push(a); }
+    [opts.name, opts.tag] = rest;
+    if (!opts.name || !opts.tag) { console.error('usage: fuse bump <parent> <tag> [--child <dir>]'); process.exit(2); }
+    const { results, markdown } = runBumpCmd(resolve(opts.child), opts.name, opts.tag);
+    console.log(markdown);
+    const bad = results.some((r) => r.status !== 'clean');
+    process.exit(bad ? 10 : 0);
+  } catch (e) { console.error(`erreur: ${e.message}`); process.exit(2); }
 }
 
 function main(argv) {

@@ -82,6 +82,21 @@ describe('watch (integration)', () => {
     expect(aRes.alert).toBe(true);
     expect(aRes.latest).toBe('v1.1.0');
   });
+
+  it('watch --due ne verifie que les parents echus puis ecrit lastWatch', () => {
+    const a = makeGitRepo({ 'a.txt': 'A' }, { tag: 'v1.0.0' });
+    commitMore(a, { 'a.txt': 'A2' }, { tag: 'v1.1.0' });
+    tmps.push(a);
+    const out = mkdtempSync(join(tmpdir(), 'fusion-child-')); tmps.push(out);
+    runMerge({ sources: [readSource('A', a)], policy: { default: 'manual', perPath: {} },
+      dest: out, dryRun: false, parentsMeta: { A: { upstreamUrl: `file://${a}`, pin: 'v1.0.0' } } });
+    const now = 1_000_000_000_000;
+    const res1 = runWatch(out, { due: true }, now); // jamais surveille -> du
+    expect(res1.length).toBe(1);
+    expect(res1[0].alert).toBe(true);
+    const res2 = runWatch(out, { due: true }, now); // lastWatch = now -> plus du a la meme date
+    expect(res2.length).toBe(0);
+  });
 });
 
 describe('drift (integration)', () => {
@@ -109,5 +124,18 @@ describe('bump (integration)', () => {
     commitMore(a, { 'a.txt': 'A2' }, { tag: 'v1.1.0' });
     const { results } = runBumpCmd(out, 'A', 'v1.1.0');
     expect(results.find((r) => r.file === 'a.txt').status).toBe('clean');
+  });
+
+  it('conflict si le bump reintroduit une collision', () => {
+    const a = makeGitRepo({ 'shared.txt': 'A', 'a.txt': 'A' }, { tag: 'v1.0.0' });
+    const b = makeGitRepo({ 'shared.txt': 'B' }, { tag: 'v1.0.0' });
+    tmps.push(a, b);
+    const out = mkdtempSync(join(tmpdir(), 'fusion-child-')); tmps.push(out);
+    runMerge({ sources: [readSource('A', a), readSource('B', b)], policy: { default: 'prefer:A', perPath: {} },
+      dest: out, dryRun: false,
+      parentsMeta: { A: { upstreamUrl: `file://${a}`, pin: 'v1.0.0' }, B: { upstreamUrl: `file://${b}`, pin: 'v1.0.0' } } });
+    commitMore(a, { 'shared.txt': 'A2' }, { tag: 'v1.1.0' });
+    const { results } = runBumpCmd(out, 'A', 'v1.1.0');
+    expect(results.find((r) => r.file === 'shared.txt').status).toBe('conflict');
   });
 });
