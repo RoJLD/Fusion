@@ -13,6 +13,8 @@ comme upstream (cohabitation multi-upstream). 3e sommet de l'écosystème de Rob
 - `src/compose.mjs` — merge pur N-sources
 - `src/ideate/` — idéation : `scan` (capacités déterministes) + `synergy` (complémentarité/recouvrement/dossier)
 - `src/cohabit/` — cohabitation multi-upstream : `release-watch` (semver), `cadence`, `parent-ref` (git I/O), `drift`, `bump`
+- `deploy/` — conteneurisation + recettes `fuse watch --due` planifié (k8s/compose/cron)
+- `examples/` — dogfood : pipeline sur de vrais repos (`dogfood.mjs`)
 - `tests/` — unit + parity (golden) + e2e (intégration git via fixtures)
 
 ## Common commands
@@ -22,6 +24,7 @@ comme upstream (cohabitation multi-upstream). 3e sommet de l'écosystème de Rob
 - `node bin/fuse.mjs watch <parent>|--all|--due --child <enfant>` — veille de releases par parent
 - `node bin/fuse.mjs drift [<parent>] --child <enfant>` — dérive vs parent@pin
 - `node bin/fuse.mjs bump <parent> <tag> --child <enfant>` — dry-run go/no-go (re-merge)
+- `node examples/dogfood.mjs [A=path B=path]` — démo pipeline ideate→merge sur de vrais repos
 
 ## Conventions
 - Commit : Conventional Commits (`feat(scope): …`)

@@ -15,3 +15,6 @@ Format : [Keep a Changelog](https://keepachangelog.com/). Versions : [SemVer](ht
 - Cohabitation multi-upstream : `fuse watch <parent>|--all|--due` (releases), `fuse drift [<parent>]` (dérive vs parent@pin), `fuse bump <parent> <tag>` (dry-run go/no-go par re-merge).
 - Durcissement sécurité des appels git (validation ref/url anti-injection, `protocol.ext.allow=never`, pas de suivi de symlink).
 - Idéation : `fuse ideate <name=path>… [--out <f>]` — dossier de synergie déterministe (capacités par parent, complémentarité, recouvrements, prompt agent). Lecture seule des parents.
+- CI GitHub Actions (matrice Node 20/22, `npm ci` + `npm test`).
+- Conteneurisation (`Dockerfile` + `deploy/` : k8s CronJob, docker-compose, cron/systemd) pour `fuse watch --due --child` planifié.
+- Exemple dogfood (`examples/dogfood.mjs`) : pipeline `ideate → merge dry-run` sur les parents canoniques.
