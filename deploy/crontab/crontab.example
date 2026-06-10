@@ -1,0 +1,2 @@
+# Veille quotidienne 06:00 des parents de l'enfant fusionne ; exit 10 = alerte.
+0 6 * * *  FUSION_CHILD=/srv/child /opt/fusion/deploy/crontab/fuse-watch.sh >> /var/log/fuse-watch.log 2>&1

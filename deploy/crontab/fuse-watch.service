@@ -1,0 +1,8 @@
+[Unit]
+Description=Fusion — veille des releases upstream des parents (fuse watch --due)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=FUSION_CHILD=/srv/child
+ExecStart=/opt/fusion/deploy/crontab/fuse-watch.sh

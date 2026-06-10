@@ -1,0 +1,14 @@
+# Lance `fuse watch --due` sur l'enfant monté, a la demande ou via cron hote :
+#   docker compose -f deploy/docker-compose/docker-compose.yml run --rm fuse
+# Le volume `work` doit contenir l'enfant fusionne (avec fusion.json) sous child/.
+services:
+  fuse:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: fusion:dev
+    volumes:
+      - work:/work
+    # commande par defaut = ["watch","--due","--child","/work/child"] (CMD de l'image)
+volumes:
+  work:
