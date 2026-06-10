@@ -31,6 +31,7 @@ comme upstream (cohabitation multi-upstream). 3e sommet de l'écosystème de Rob
 - Spec avant plan (voir `docs/specs/`), ADRs numérotés avec `## Revisit if`
 - `notes/` gitignored ; logique pure séparée de l'I/O (testabilité)
 - `fusion.json` : un parent accepte un `tagPattern` optionnel (regex, défaut `v?\d+\.\d+\.\d+`) pour la veille
+- Perf : `ideate` lit les fichiers meta (`readSourceMeta`), `merge --dry-run` les chemins seuls (`readSourcePaths`/`planMerge`) ; seul le merge réel lit tout (`readSource`)
 
 ## Don'ts
 - Ne pas fusionner silencieusement un conflit (défaut = `manual` + rapport)

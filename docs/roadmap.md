@@ -15,6 +15,7 @@ Phase  Description                          Status     Depends on  Effort
   D    Idéation (fuse ideate)               SHIPPED    A,B         ~1-2j
   Z    Cross-cutting + dogfood              SHIPPED    A-D         ~1j
   E    Durcissement usabilité (dogfood)     SHIPPED    A-Z         ~1j
+  F    Perf (lectures sélectives)           SHIPPED    A-E         ~0.5j
 ```
 
 ## Out-of-scope (voir spec §11)

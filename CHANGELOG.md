@@ -22,3 +22,4 @@ Format : [Keep a Changelog](https://keepachangelog.com/). Versions : [SemVer](ht
 - Veille : tags sans préfixe `v` (ex. `1.14.7`) + `tagPattern` optionnel par parent dans `fusion.json` (validé).
 - `fuse ideate` : détection du « But » ignore HTML/badges/liens (1re ligne de prose).
 - Sécurité : `walk` saute les artefacts de build (`node_modules`/`.venv`/`__pycache__`/`target`…) ; `tagPattern` garde-fou.
+- Perf : `merge --dry-run` ne lit que les chemins (`planMerge`/`readSourcePaths`) et `fuse ideate` que les fichiers meta (`package.json`/`README`/`AGENTS`) — sur 3 repos (~5100 fichiers), ~4.5s→~0.5s et ~0.8s, sortie inchangée. Le merge réel lit tout (`readSource`).
