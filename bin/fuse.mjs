@@ -10,6 +10,8 @@ import { dueParents } from '../src/cohabit/cadence.mjs';
 import { readParentAtRef, remoteTags } from '../src/cohabit/parent-ref.mjs';
 import { driftReport } from '../src/cohabit/drift.mjs';
 import { bumpReport, formatBumpReport } from '../src/cohabit/bump.mjs';
+import { scanTree } from '../src/ideate/scan.mjs';
+import { complementarity, overlap, synergyDossier } from '../src/ideate/synergy.mjs';
 
 // Liste récursive des chemins relatifs (POSIX), en sautant .git.
 export function walk(root, dir = root, acc = []) {
@@ -121,6 +123,28 @@ export function runDriftCmd(childPath, parentName) {
   return driftReport(childFiles, parentName, parentTree);
 }
 
+// Convertit une source readSource en arbre { path: content } (ignore le flag append).
+function sourceToTree(src) {
+  return Object.fromEntries(Object.entries(src.files).map(([p, f]) => [p, f.content]));
+}
+
+// Idéation : scanne chaque parent, calcule la synergie par paire, renvoie le dossier markdown.
+export function runIdeate(sources) {
+  const trees = sources.map((s) => ({ name: s.name, tree: sourceToTree(s) }));
+  const scans = trees.map((t) => scanTree(t.name, t.tree));
+  const pairs = [];
+  for (let i = 0; i < trees.length; i++) {
+    for (let j = i + 1; j < trees.length; j++) {
+      pairs.push({
+        a: trees[i].name, b: trees[j].name,
+        complementarity: complementarity(scans[i], scans[j]),
+        overlap: overlap(trees[i].tree, trees[j].tree),
+      });
+    }
+  }
+  return { scans, pairs, markdown: synergyDossier(scans, pairs) };
+}
+
 // bump dry-run : re-merge le parent@tag avec les autres parents epingles.
 export function runBumpCmd(childPath, parentName, tag) {
   const manifest = loadManifest(childPath);
@@ -159,6 +183,23 @@ export function parseArgs(argv) {
     else opts.pairs.push(a);
   }
   return opts;
+}
+
+function cmdIdeate(argv) {
+  try {
+    const opts = { out: null, pairs: [] };
+    for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--out') opts.out = argv[++i]; else opts.pairs.push(a); }
+    if (opts.pairs.length < 2) { console.error('usage: fuse ideate <name=path> <name=path> [...] [--out <fichier.md>]'); process.exit(2); }
+    const sources = opts.pairs.map((arg) => {
+      const eq = arg.indexOf('=');
+      const [name, p] = eq >= 0 ? [arg.slice(0, eq), arg.slice(eq + 1)] : [basename(arg), arg];
+      return readSource(name, resolve(p));
+    });
+    const { markdown } = runIdeate(sources);
+    if (opts.out) { writeFileSync(resolve(opts.out), markdown + '\n'); console.log(`Dossier de synergie écrit : ${resolve(opts.out)}`); }
+    else console.log(markdown);
+    process.exit(0);
+  } catch (e) { console.error(`erreur: ${e.message}`); process.exit(2); }
 }
 
 function cmdMerge(argv) {
@@ -249,11 +290,12 @@ function cmdBump(argv) {
 
 function main(argv) {
   const [cmd, ...rest] = argv;
+  if (cmd === 'ideate') return cmdIdeate(rest);
   if (cmd === 'merge') return cmdMerge(rest);
   if (cmd === 'watch') return cmdWatch(rest);
   if (cmd === 'drift') return cmdDrift(rest);
   if (cmd === 'bump') return cmdBump(rest);
-  console.error('usage: fuse <merge|watch|drift|bump> ...');
+  console.error('usage: fuse <ideate|merge|watch|drift|bump> ...');
   process.exit(2);
 }
 
