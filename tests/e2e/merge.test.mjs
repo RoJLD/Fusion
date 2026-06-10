@@ -109,4 +109,31 @@ describe('runMerge', () => {
     const manifest = JSON.parse(readFileSync(join(out, 'fusion.json'), 'utf8'));
     expect(manifest.provenance['AGENTS.md']).toBe('merged:[A,B]');
   });
+
+  it('politique par-chemin resout un conflit cible', () => {
+    const a = makeRepo('A', { 'x.txt': 'a' });
+    const b = makeRepo('B', { 'x.txt': 'b' });
+    const out = join(root, 'child');
+    const res = runMerge({
+      sources: [readSource('A', a), readSource('B', b)],
+      policy: { default: 'manual', perPath: { 'x.txt': 'prefer:B' } },
+      dest: out, dryRun: false,
+      parentsMeta: { A: { upstreamUrl: 'u', pin: 'v1' }, B: { upstreamUrl: 'u', pin: 'v1' } },
+    });
+    expect(res.conflicts).toEqual([]);
+    expect(readFileSync(join(out, 'x.txt'), 'utf8')).toBe('b');
+  });
+
+  it('prefer global gracieux : resout ce qu il peut, laisse le reste en conflit sans planter', () => {
+    const a = makeRepo('A', { 'x.txt': 'a', 'y.txt': 'a' });
+    const b = makeRepo('B', { 'x.txt': 'b' });
+    const c = makeRepo('C', { 'y.txt': 'c' });
+    const { files, conflicts } = runMerge({
+      sources: [readSource('A', a), readSource('B', b), readSource('C', c)],
+      policy: { default: 'prefer:B', perPath: {} },
+      dest: join(root, 'k'), dryRun: true,
+    });
+    expect(conflicts.map((c) => c.path)).toEqual(['y.txt']);
+    expect(files['x.txt'].content).toBe('b');
+  });
 });

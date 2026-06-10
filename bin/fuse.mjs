@@ -173,7 +173,7 @@ export function runBumpCmd(childPath, parentName, tag) {
 // --- CLI ------------------------------------------------------------------
 // Parse "name=path" ou "path" (name = basename). Options : --dry-run, --out <dir>, --policy <rule>.
 export function parseArgs(argv) {
-  const opts = { dryRun: false, out: 'child', policy: 'manual', pairs: [], urls: {}, pins: {} };
+  const opts = { dryRun: false, out: 'child', policy: 'manual', pairs: [], urls: {}, pins: {}, policyPaths: {} };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') opts.dryRun = true;
@@ -188,6 +188,13 @@ export function parseArgs(argv) {
       const eq = val.indexOf('=');
       if (eq <= 0 || eq === val.length - 1) throw new Error(`${a} attend name=value (nom et valeur non vides)`);
       (a === '--url' ? opts.urls : opts.pins)[val.slice(0, eq)] = val.slice(eq + 1);
+    }
+    else if (a === '--policy-path') {
+      const val = argv[++i];
+      if (val === undefined) throw new Error('--policy-path attend un argument relpath=rule');
+      const eq = val.indexOf('=');
+      if (eq <= 0 || eq === val.length - 1) throw new Error('--policy-path attend relpath=rule');
+      opts.policyPaths[val.slice(0, eq)] = val.slice(eq + 1);
     }
     else opts.pairs.push(a);
   }
@@ -228,7 +235,7 @@ function cmdMerge(argv) {
     return eq >= 0 ? [arg.slice(0, eq), arg.slice(eq + 1)] : [basename(arg), arg];
   });
   const sources = parsed.map(([name, p]) => readSource(name, resolve(p)));
-  const policy = { default: opts.policy, perPath: {} };
+  const policy = { default: opts.policy, perPath: opts.policyPaths };
 
   if (opts.dryRun) {
     // Dry-run : pas de capture des pins (évite des appels git inutiles, ex. en CI sans remote).

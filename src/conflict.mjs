@@ -14,13 +14,17 @@ export function classifyCollisions(sources) {
 }
 
 export function resolvePolicy(path, providers, policy) {
-  const rule = (policy.perPath && policy.perPath[path]) || policy.default || 'manual';
+  const perPathRule = policy.perPath && policy.perPath[path];
+  const rule = perPathRule || policy.default || 'manual';
   if (rule === 'manual') return { action: 'manual', winner: null };
   if (rule === 'append') return { action: 'append', winner: null };
   if (rule.startsWith('prefer:')) {
     const winner = rule.slice('prefer:'.length);
     if (!providers.includes(winner)) {
-      throw new Error(`politique prefer:${winner} mais ${winner} ne fournit pas ${path}`);
+      // perPath explicite non applicable = erreur de config -> on leve.
+      if (perPathRule) throw new Error(`politique prefer:${winner} mais ${winner} ne fournit pas ${path}`);
+      // defaut global non applicable a ce chemin -> on laisse en conflit (manuel).
+      return { action: 'manual', winner: null };
     }
     return { action: 'write', winner };
   }

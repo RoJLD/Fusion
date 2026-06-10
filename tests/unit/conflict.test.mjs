@@ -32,8 +32,12 @@ describe('resolvePolicy', () => {
     expect(resolvePolicy('README.md', ['A', 'B'], { default: 'manual', perPath: { 'README.md': 'prefer:B' } }))
       .toEqual({ action: 'write', winner: 'B' });
   });
-  it('prefer:<name> absent des fournisseurs → throw', () => {
-    expect(() => resolvePolicy('README.md', ['A', 'B'], { default: 'prefer:C', perPath: {} }))
+  it('defaut prefer non-fournisseur -> manual (gracieux, pas de throw)', () => {
+    expect(resolvePolicy('README.md', ['A', 'B'], { default: 'prefer:C', perPath: {} }))
+      .toEqual({ action: 'manual', winner: null });
+  });
+  it('perPath prefer non-fournisseur -> throw (erreur de config)', () => {
+    expect(() => resolvePolicy('README.md', ['A', 'B'], { default: 'manual', perPath: { 'README.md': 'prefer:C' } }))
       .toThrow(/ne fournit pas/);
   });
 });
