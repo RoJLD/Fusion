@@ -3,15 +3,38 @@ import { mkdtempSync, rmSync, readdirSync, statSync, readFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 
+// fusion.json peut provenir d'un dépôt tiers : on valide url/ref avant tout appel git
+// pour empêcher l'injection d'options (url/ref commençant par '-') et les transports
+// « helper:: » (ext::, fd::…) qui exécuteraient des commandes arbitraires.
+const SAFE_REF = /^(?!-)[A-Za-z0-9._/-]+$/;
+const GIT_HARDEN = ['-c', 'protocol.ext.allow=never']; // neutralise le remote-helper ext::
+
+export function assertSafeRef(ref) {
+  if (typeof ref !== 'string' || !SAFE_REF.test(ref)) {
+    throw new Error(`ref git non sûre : ${JSON.stringify(ref)}`);
+  }
+  return ref;
+}
+
+export function assertSafeUrl(url) {
+  if (typeof url !== 'string' || url.length === 0) throw new Error('upstreamUrl vide');
+  if (url.startsWith('-')) throw new Error(`upstreamUrl non sûre (option) : ${url}`);
+  if (/^[a-z][a-z0-9+.-]*::/i.test(url)) throw new Error(`transport git non autorisé : ${url}`);
+  return url;
+}
+
 // Clone upstreamUrl @ ref (tag/branche via --branch ; fallback SHA via clone+checkout) en tmp.
+// `--` sépare les positionnels des options ; le ref validé (sans '-' en tête) protège le checkout.
 export function cloneRef(upstreamUrl, ref) {
+  assertSafeUrl(upstreamUrl);
+  assertSafeRef(ref);
   const dir = mkdtempSync(join(tmpdir(), 'fusion-ref-'));
   try {
-    execFileSync('git', ['clone', '--depth', '1', '--branch', ref, upstreamUrl, dir], { stdio: 'pipe' });
+    execFileSync('git', [...GIT_HARDEN, 'clone', '--depth', '1', '--branch', ref, '--', upstreamUrl, dir], { stdio: 'pipe' });
   } catch {
     rmSync(dir, { recursive: true, force: true });
     const dir2 = mkdtempSync(join(tmpdir(), 'fusion-ref-'));
-    execFileSync('git', ['clone', upstreamUrl, dir2], { stdio: 'pipe' });
+    execFileSync('git', [...GIT_HARDEN, 'clone', '--', upstreamUrl, dir2], { stdio: 'pipe' });
     execFileSync('git', ['-C', dir2, 'checkout', ref], { stdio: 'pipe' });
     return dir2;
   }
@@ -43,6 +66,7 @@ export function readParentAtRef(upstreamUrl, ref) {
 
 // Liste les tags stables vX.Y.Z d'un dépôt distant (ou local).
 export function remoteTags(upstreamUrl) {
-  const out = execFileSync('git', ['ls-remote', '--tags', upstreamUrl], { encoding: 'utf8' });
+  assertSafeUrl(upstreamUrl);
+  const out = execFileSync('git', [...GIT_HARDEN, 'ls-remote', '--tags', '--', upstreamUrl], { encoding: 'utf8' });
   return [...out.matchAll(/refs\/tags\/(v\d+\.\d+\.\d+)$/gm)].map((m) => m[1]);
 }
