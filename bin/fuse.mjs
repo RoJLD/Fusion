@@ -4,7 +4,12 @@ import { join, relative, resolve, dirname, sep, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { resolveMerge } from '../src/compose.mjs';
-import { writeManifest } from '../src/manifest.mjs';
+import { loadManifest, writeManifest } from '../src/manifest.mjs';
+import { compareToLatest } from '../src/cohabit/release-watch.mjs';
+import { dueParents } from '../src/cohabit/cadence.mjs';
+import { readParentAtRef, remoteTags } from '../src/cohabit/parent-ref.mjs';
+import { driftReport } from '../src/cohabit/drift.mjs';
+import { bumpReport, formatBumpReport } from '../src/cohabit/bump.mjs';
 
 // Liste récursive des chemins relatifs (POSIX), en sautant .git.
 export function walk(root, dir = root, acc = []) {
@@ -80,6 +85,58 @@ export function runMerge({ sources, policy, dest, dryRun, idea = '', parentsMeta
   return { files, conflicts, written };
 }
 
+// Reconstruit { [path]: {content, provenance} } depuis le manifeste + le disque de l'enfant.
+export function childFilesFromDisk(childPath, manifest) {
+  const out = {};
+  for (const [path, provenance] of Object.entries(manifest.provenance)) {
+    out[path] = { content: readFileSync(join(childPath, path), 'utf8'), provenance };
+  }
+  return out;
+}
+
+// watch : pour chaque parent cible, compare le pin aux tags distants. Met a jour lastWatch.
+// Renvoie [{ name, alert, latest, newer, comparable }]. Ecrit le manifeste (lastWatch).
+export function runWatch(childPath, opts, nowMs) {
+  const manifest = loadManifest(childPath);
+  let targets = manifest.parents;
+  if (opts.due) targets = dueParents(manifest.parents, nowMs);
+  else if (opts.name) targets = manifest.parents.filter((p) => p.name === opts.name);
+  const out = [];
+  for (const p of targets) {
+    const cmp = compareToLatest(p.pin, remoteTags(p.upstreamUrl));
+    out.push({ name: p.name, alert: cmp.comparable ? !cmp.upToDate : false, latest: cmp.latest, newer: cmp.newer, comparable: cmp.comparable });
+    p.lastWatch = new Date(nowMs).toISOString();
+  }
+  writeManifest(childPath, manifest);
+  return out;
+}
+
+// drift : compare les fichiers from:<parent> de l'enfant au parent@pin.
+export function runDriftCmd(childPath, parentName) {
+  const manifest = loadManifest(childPath);
+  const parent = manifest.parents.find((p) => p.name === parentName);
+  if (!parent) throw new Error(`parent "${parentName}" absent de fusion.json`);
+  const childFiles = childFilesFromDisk(childPath, manifest);
+  const parentTree = readParentAtRef(parent.upstreamUrl, parent.pin);
+  return driftReport(childFiles, parentName, parentTree);
+}
+
+// bump dry-run : re-merge le parent@tag avec les autres parents epingles.
+export function runBumpCmd(childPath, parentName, tag) {
+  const manifest = loadManifest(childPath);
+  const target = manifest.parents.find((p) => p.name === parentName);
+  if (!target) throw new Error(`parent "${parentName}" absent de fusion.json`);
+  const sources = manifest.parents.map((p) => {
+    const ref = p.name === parentName ? tag : p.pin;
+    const tree = readParentAtRef(p.upstreamUrl, ref);
+    const files = Object.fromEntries(Object.entries(tree).map(([k, v]) => [k, { content: v, append: false }]));
+    return { name: p.name, files };
+  });
+  const result = resolveMerge(sources, { default: 'manual', perPath: {} });
+  const results = bumpReport(manifest.provenance, result, parentName);
+  return { target: tag, results, markdown: formatBumpReport(tag, results) };
+}
+
 // --- CLI ------------------------------------------------------------------
 // Parse "name=path" ou "path" (name = basename). Options : --dry-run, --out <dir>, --policy <rule>.
 export function parseArgs(argv) {
@@ -139,10 +196,58 @@ function cmdMerge(argv) {
   }
 }
 
+function cmdWatch(argv) {
+  const opts = { all: false, due: false, name: null, child: '.' };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--all') opts.all = true; else if (a === '--due') opts.due = true;
+    else if (a === '--child') opts.child = argv[++i]; else opts.name = a;
+  }
+  if (!opts.all && !opts.due && !opts.name) { console.error('usage: fuse watch <parent>|--all|--due [--child <dir>]'); process.exit(2); }
+  const res = runWatch(resolve(opts.child), opts, Date.now());
+  let alert = false;
+  for (const r of res) {
+    if (!r.comparable) console.log(`${r.name} : pin non-semver -- veille par tag impossible.`);
+    else if (r.alert) { alert = true; console.log(`${r.name} : ALERTE -- ${r.latest} disponible (nouveaux : ${r.newer.join(', ')}).`); }
+    else console.log(`${r.name} : a jour (${r.latest ?? 'aucun tag'}).`);
+  }
+  process.exit(alert ? 10 : 0);
+}
+
+function cmdDrift(argv) {
+  const opts = { child: '.', name: null };
+  for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--child') opts.child = argv[++i]; else opts.name = a; }
+  const manifest = loadManifest(resolve(opts.child));
+  const names = opts.name ? [opts.name] : manifest.parents.map((p) => p.name);
+  let drifted = false;
+  for (const name of names) {
+    const r = runDriftCmd(resolve(opts.child), name);
+    if (r.drifted) drifted = true;
+    for (const rep of r.reports) console.log(`${rep.kind.padEnd(12)} (${rep.parent}) ${rep.file}`);
+    if (!r.reports.length) console.log(`${name} : aucune derive.`);
+  }
+  process.exit(drifted ? 1 : 0);
+}
+
+function cmdBump(argv) {
+  const opts = { child: '.', name: null, tag: null };
+  const rest = [];
+  for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--child') opts.child = argv[++i]; else rest.push(a); }
+  [opts.name, opts.tag] = rest;
+  if (!opts.name || !opts.tag) { console.error('usage: fuse bump <parent> <tag> [--child <dir>]'); process.exit(2); }
+  const { results, markdown } = runBumpCmd(resolve(opts.child), opts.name, opts.tag);
+  console.log(markdown);
+  const bad = results.some((r) => r.status !== 'clean');
+  process.exit(bad ? 10 : 0);
+}
+
 function main(argv) {
   const [cmd, ...rest] = argv;
   if (cmd === 'merge') return cmdMerge(rest);
-  console.error('usage: fuse merge [--dry-run] [--out <dir>] [--policy <rule>] <name=path>...');
+  if (cmd === 'watch') return cmdWatch(rest);
+  if (cmd === 'drift') return cmdDrift(rest);
+  if (cmd === 'bump') return cmdBump(rest);
+  console.error('usage: fuse <merge|watch|drift|bump> ...');
   process.exit(2);
 }
 

@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { makeGitRepo, cleanupRepo } from '../helpers/git-fixture.mjs';
-import { deriveParentMeta, runMerge, readSource } from '../../bin/fuse.mjs';
+import { makeGitRepo, commitMore, cleanupRepo } from '../helpers/git-fixture.mjs';
+import { deriveParentMeta, runMerge, readSource, runWatch, runDriftCmd, runBumpCmd } from '../../bin/fuse.mjs';
 import { loadManifest } from '../../src/manifest.mjs';
 
 const tmps = [];
@@ -64,5 +64,50 @@ describe('round-trip merge → loadManifest', () => {
       parentsMeta: { A: deriveParentMeta(a, { upstreamUrl: `file://${a}`, pin: 'v9.9.9' }) },
     });
     expect(loadManifest(out).parents.find((p) => p.name === 'A').pin).toBe('v9.9.9');
+  });
+});
+
+describe('watch (integration)', () => {
+  it('signale une release plus recente', () => {
+    const a = makeGitRepo({ 'a.txt': 'A' }, { tag: 'v1.0.0' });
+    commitMore(a, { 'a.txt': 'A2' }, { tag: 'v1.1.0' });
+    const b = makeGitRepo({ 'b.txt': 'B' }, { tag: 'v1.0.0' });
+    tmps.push(a, b);
+    const out = mkdtempSync(join(tmpdir(), 'fusion-child-')); tmps.push(out);
+    runMerge({ sources: [readSource('A', a), readSource('B', b)], policy: { default: 'manual', perPath: {} },
+      dest: out, dryRun: false,
+      parentsMeta: { A: { upstreamUrl: `file://${a}`, pin: 'v1.0.0' }, B: { upstreamUrl: `file://${b}`, pin: 'v1.0.0' } } });
+    const res = runWatch(out, { all: true }, 1_000_000_000_000);
+    const aRes = res.find((r) => r.name === 'A');
+    expect(aRes.alert).toBe(true);
+    expect(aRes.latest).toBe('v1.1.0');
+  });
+});
+
+describe('drift (integration)', () => {
+  it('propre juste apres merge, derive apres edition locale', () => {
+    const a = makeGitRepo({ 'a.txt': 'A' }, { tag: 'v1.0.0' });
+    tmps.push(a);
+    const out = mkdtempSync(join(tmpdir(), 'fusion-child-')); tmps.push(out);
+    runMerge({ sources: [readSource('A', a)], policy: { default: 'manual', perPath: {} },
+      dest: out, dryRun: false, parentsMeta: { A: { upstreamUrl: `file://${a}`, pin: 'v1.0.0' } } });
+    expect(runDriftCmd(out, 'A').drifted).toBe(false);
+    writeFileSync(join(out, 'a.txt'), 'A-edite-localement');
+    expect(runDriftCmd(out, 'A').drifted).toBe(true);
+  });
+});
+
+describe('bump (integration)', () => {
+  it('clean si le parent evolue proprement', () => {
+    const a = makeGitRepo({ 'a.txt': 'A' }, { tag: 'v1.0.0' });
+    const b = makeGitRepo({ 'b.txt': 'B' }, { tag: 'v1.0.0' });
+    tmps.push(a, b);
+    const out = mkdtempSync(join(tmpdir(), 'fusion-child-')); tmps.push(out);
+    runMerge({ sources: [readSource('A', a), readSource('B', b)], policy: { default: 'manual', perPath: {} },
+      dest: out, dryRun: false,
+      parentsMeta: { A: { upstreamUrl: `file://${a}`, pin: 'v1.0.0' }, B: { upstreamUrl: `file://${b}`, pin: 'v1.0.0' } } });
+    commitMore(a, { 'a.txt': 'A2' }, { tag: 'v1.1.0' });
+    const { results } = runBumpCmd(out, 'A', 'v1.1.0');
+    expect(results.find((r) => r.file === 'a.txt').status).toBe('clean');
   });
 });
