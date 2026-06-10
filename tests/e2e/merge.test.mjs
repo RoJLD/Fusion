@@ -26,6 +26,19 @@ describe('readSource', () => {
     expect(src.files['NOTES.md']).toEqual({ content: 'note', append: true });
     expect(src.files['.git/HEAD']).toBeUndefined();
   });
+
+  it('saute les artefacts de build/deps (node_modules, .venv, __pycache__, target)', () => {
+    const dir = makeRepo('A', {
+      'src/keep.txt': 'k',
+      'node_modules/dep/index.js': 'junk',
+      '.venv/lib/x.py': 'junk',
+      '__pycache__/m.pyc': 'junk',
+      'target/debug/bin': 'junk',
+    });
+    const src = readSource('A', dir);
+    expect(src.files['src/keep.txt']).toEqual({ content: 'k', append: false });
+    expect(Object.keys(src.files)).toEqual(['src/keep.txt']);
+  });
 });
 
 describe('runMerge', () => {

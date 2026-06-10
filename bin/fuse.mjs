@@ -13,10 +13,19 @@ import { bumpReport, formatBumpReport } from '../src/cohabit/bump.mjs';
 import { scanTree } from '../src/ideate/scan.mjs';
 import { complementarity, overlap, synergyDossier } from '../src/ideate/synergy.mjs';
 
-// Liste récursive des chemins relatifs (POSIX), en sautant .git.
+// Répertoires d'artefacts (build/deps/caches) ignorés par walk : on fusionne le
+// code source, pas node_modules/.venv/target. (walk ne lit pas .gitignore ; ce set
+// par défaut couvre les cas courants. Découvert en dogfoodant des repos réels.)
+export const WALK_IGNORE = new Set([
+  '.git', 'node_modules', '.venv', 'venv', '__pycache__', 'target', 'dist', 'build',
+  '.next', '.nuxt', '.tox', '.mypy_cache', '.pytest_cache', '.ruff_cache', 'coverage',
+  '.gradle', '.idea', '.svn', '.terraform',
+]);
+
+// Liste récursive des chemins relatifs (POSIX), en sautant .git et les artefacts (WALK_IGNORE).
 export function walk(root, dir = root, acc = []) {
   for (const entry of readdirSync(dir)) {
-    if (entry === '.git') continue;
+    if (WALK_IGNORE.has(entry)) continue;
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) walk(root, full, acc);
     else acc.push(relative(root, full).split(sep).join('/'));
