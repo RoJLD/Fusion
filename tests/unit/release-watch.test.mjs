@@ -6,6 +6,14 @@ describe('parseStableTags', () => {
     const out = 'abc\trefs/tags/v1.0.0\ndef\trefs/tags/v1.2.0\nghi\trefs/tags/v1.2.0^{}\n';
     expect(parseStableTags(out)).toEqual(['v1.0.0', 'v1.2.0']);
   });
+  it('parseStableTags : tags sans prefixe v', () => {
+    const out = 'a\trefs/tags/1.14.7\nb\trefs/tags/1.15.0\nc\trefs/tags/1.15.0^{}\n';
+    expect(parseStableTags(out)).toEqual(['1.14.7', '1.15.0']);
+  });
+  it('parseStableTags : tagPattern custom', () => {
+    const out = 'a\trefs/tags/rel-2.0.1\n';
+    expect(parseStableTags(out, 'rel-(?:\\d+\\.\\d+\\.\\d+)')).toEqual(['rel-2.0.1']);
+  });
 });
 
 describe('cmpSemver', () => {
@@ -39,5 +47,14 @@ describe('compareToLatest', () => {
     const r = compareToLatest('a1b2c3d', ['v1.0.0']);
     expect(r.comparable).toBe(false);
     expect(r.upToDate).toBe(null);
+  });
+  it('compareToLatest : tags sans v comparables', () => {
+    const r = compareToLatest('1.14.7', ['1.14.7', '1.15.0']);
+    expect(r.comparable).toBe(true);
+    expect(r.latest).toBe('1.15.0');
+    expect(r.newer).toEqual(['1.15.0']);
+  });
+  it('compareToLatest : pin pre-release reste non comparable', () => {
+    expect(compareToLatest('1.14.7a3', ['1.14.7', '1.15.0']).comparable).toBe(false);
   });
 });

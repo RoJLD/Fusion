@@ -114,7 +114,7 @@ export function runWatch(childPath, opts, nowMs) {
   else if (opts.name) targets = manifest.parents.filter((p) => p.name === opts.name);
   const out = [];
   for (const p of targets) {
-    const cmp = compareToLatest(p.pin, remoteTags(p.upstreamUrl));
+    const cmp = compareToLatest(p.pin, remoteTags(p.upstreamUrl, p.tagPattern));
     out.push({ name: p.name, alert: cmp.comparable ? !cmp.upToDate : false, latest: cmp.latest, newer: cmp.newer, comparable: cmp.comparable });
     p.lastWatch = new Date(nowMs).toISOString();
   }

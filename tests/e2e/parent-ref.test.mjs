@@ -26,6 +26,14 @@ describe('parent-ref', () => {
     expect(tags).toContain('v1.0.0');
     expect(tags).toContain('v1.1.0');
   });
+  it('remoteTags : tags sans prefixe v', () => {
+    const up = makeGitRepo({ 'a.txt': 'x' }, { tag: '1.0.0' });
+    commitMore(up, { 'a.txt': 'y' }, { tag: '1.1.0' });
+    repos.push(up);
+    const tags = remoteTags(up);
+    expect(tags).toContain('1.0.0');
+    expect(tags).toContain('1.1.0');
+  });
 });
 
 describe('validation de sécurité (anti-injection git)', () => {

@@ -69,8 +69,8 @@ export function readParentAtRef(upstreamUrl, ref) {
 
 // Liste les tags stables vX.Y.Z d'un dépôt distant (ou local).
 // Parsing délégué à parseStableTags (source unique de vérité, partagée avec watch).
-export function remoteTags(upstreamUrl) {
+export function remoteTags(upstreamUrl, tagPattern) {
   assertSafeUrl(upstreamUrl);
   const out = execFileSync('git', [...GIT_HARDEN, 'ls-remote', '--tags', '--', upstreamUrl], { encoding: 'utf8' });
-  return parseStableTags(out);
+  return parseStableTags(out, tagPattern);
 }
