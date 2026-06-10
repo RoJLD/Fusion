@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, readdirSync, lstatSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
+import { parseStableTags } from './release-watch.mjs';
 
 // fusion.json peut provenir d'un dépôt tiers : on valide url/ref avant tout appel git
 // pour empêcher l'injection d'options (url/ref commençant par '-') et les transports
@@ -67,8 +68,9 @@ export function readParentAtRef(upstreamUrl, ref) {
 }
 
 // Liste les tags stables vX.Y.Z d'un dépôt distant (ou local).
+// Parsing délégué à parseStableTags (source unique de vérité, partagée avec watch).
 export function remoteTags(upstreamUrl) {
   assertSafeUrl(upstreamUrl);
   const out = execFileSync('git', [...GIT_HARDEN, 'ls-remote', '--tags', '--', upstreamUrl], { encoding: 'utf8' });
-  return [...out.matchAll(/refs\/tags\/(v\d+\.\d+\.\d+)$/gm)].map((m) => m[1]);
+  return parseStableTags(out);
 }
