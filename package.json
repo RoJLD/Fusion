@@ -2,6 +2,7 @@
   "name": "fusion",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "bin": { "fuse": "bin/fuse.mjs" },
   "scripts": {
