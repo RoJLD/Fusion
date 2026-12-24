@@ -18,3 +18,7 @@ npm test
 node bin/fuse.mjs merge --dry-run repoA=../repoA repoB=../repoB
 node bin/fuse.mjs merge --out ../child repoA=../repoA repoB=../repoB
 ```
+
+## Licence
+
+[MIT](LICENSE).
